@@ -1,3 +1,3 @@
 import csv
 
-#ojbjbdsbfm,,sf,
+diddyvyansh_next_victim = "bhosale"
