@@ -3,12 +3,12 @@ from datetime import datetime, timezone
 import csv
 import requests
 
-# MongoDB setup
+
 mongo_client = MongoClient("mongodb://localhost:27017/")
 mongo_db = mongo_client["game_db"]
 collection = mongo_db["profile_images"]
 
-# Your friend's function (slightly improved with print)
+
 def upsert_mongo(uid, image_data, content_type):
     try:
         collection.update_one(
@@ -29,7 +29,7 @@ def upsert_mongo(uid, image_data, content_type):
         print(f"❌ MongoDB error for {uid}: {e}")
 
 
-# Read CSV and process
+
 with open("batch_data.csv", "r", encoding="utf-8") as file:
     reader = csv.DictReader(file)
 
@@ -37,7 +37,6 @@ with open("batch_data.csv", "r", encoding="utf-8") as file:
         uid = row["uid"]
         website = row["website_url"]
 
-        # fix URL
         if not website.startswith("http"):
             website = "https://" + website
 
@@ -60,7 +59,7 @@ with open("batch_data.csv", "r", encoding="utf-8") as file:
             image_data = None
             content_type = None
 
-        # store in MongoDB
+
         upsert_mongo(uid, image_data, content_type)
 
 print("🚀 Done processing all records")
