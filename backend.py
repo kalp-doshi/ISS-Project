@@ -22,7 +22,7 @@ app.add_middleware(
 
 
 mongo_client = MongoClient("mongodb://localhost:27017/")
-mongo_db = mongo_client["players_db"]
+mongo_db = mongo_client["game_db"]
 mongo_collection = mongo_db["profile_images"]
 
 db_config = {
