@@ -1,27 +1,47 @@
 import csv
-import mysql.connector
+import requests
+import pymysql
 
-conn = mysql.connector.connect(
+conn=pymysql.connect(
     host="localhost",
-    user="pythonuser",
-    password="babdi@6359",
-    database="metadata"
+    user="root",
+    password="Divyansh@07",
+    database="students"
 )
-
-cursor = conn.cursor()
-print("Table Connected")
-#connected to database database
-
-with open("batch_data.csv","r") as bd:
-    reader = csv.DictReader(bd)
-
+cursor=conn.cursor()
+with open("batch_data.csv","r") as f:
+    reader=csv.DictReader(f)
     for row in reader:
-        uid = row['uid']
-        name = row['name']
-        website = row['website_url']
+        uid=row["uid"]
+        name=row["name"]
+        base_url=row["website_url"]
 
-        print("INSERTED: ",uid,name,website)
-        cursor.execute("INSERT INTO users (uid, name) VALUES (%s, %s)",(uid, name))
-    conn.commit()
+        if not base_url.startswith("http"):
+            base_url = "https://" + base_url
 
-print("INSERTIONS SUCCESFUL")
+        image_url = base_url.rstrip("/") + "/images/pfp.jpg"
+
+        try:
+            response=requests.get(image_url,timeout=5)
+
+            if response.status_code==200:
+                image_data=response.content
+
+                cursor.execute(
+                    """
+                    INSERT into users (uid,name)
+                    VALUES(%s,%s)
+                    ON DUPLICATE KEY UPDATE name=%s
+                    """,
+                    (uid,name,name)
+                )
+                print(f"Done: {uid}")
+            else:
+                print(f"Failed (status {response.status_code}): {uid}")
+        except Exception as e:
+             print(f"Error: {e}")
+
+conn.commit()
+
+cursor.close()
+conn.close()

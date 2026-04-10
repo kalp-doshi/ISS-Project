@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Face Login</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; padding-top: 50px; }
+        #video { border: 2px solid #333; border-radius: 10px; }
+        #status { margin-top: 20px; font-weight: bold; }
+        .success { color: green; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <h2>Biometric Login</h2>
+    <video id="video" width="400" height="300" autoplay></video>
+    <br><br>
+    <button onclick="capture()" style="padding: 10px 20px; cursor: pointer;">Login</button>
+    <div id="status"></div>
+
+    <script>
+        const video = document.getElementById("video");
+        const statusDiv = document.getElementById("status");
+
+        // Access webcam
+        navigator.mediaDevices.getUserMedia({ video: true })
+            .then(stream => {
+                video.srcObject = stream;
+            })
+            .catch(err => {
+                statusDiv.innerHTML = "Camera access denied.";
+                console.error(err);
+            });
+
+        async function capture() {
+            statusDiv.className = "";
+            statusDiv.innerHTML = "Processing...";
+
+            const canvas = document.createElement("canvas");
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(video, 0, 0);
+
+            
+            const imageData = canvas.toDataURL("image/jpeg").split(",")[1];
+
+            try {
+                const response = await fetch("http://127.0.0.1:8000/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ image: imageData })
+                });
+
+                const data = await response.json();
+
+                if (data.status === "success") {
+                    statusDiv.className = "success";
+                    statusDiv.innerHTML = `Welcome back, ${data.user_name} (UID: ${data.uid})`;
+                } else {
+                    statusDiv.className = "error";
+                    statusDiv.innerHTML = "Login failed: " + (data.message || "Unknown error");
+                }
+            } catch (error) {
+                statusDiv.className = "error";
+                statusDiv.innerHTML = "Server connection error.";
+                console.error(error);
+            }
+        }
+    </script>
+</body>
+</html>
