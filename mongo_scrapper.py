@@ -23,10 +23,10 @@ def upsert_mongo(uid, image_data, content_type):
             },
             upsert=True
         )
-        print(f"✅ Inserted/Updated: {uid}")
+        print(f" Inserted/Updated: {uid}")
 
     except Exception as e:
-        print(f"❌ MongoDB error for {uid}: {e}")
+        print(f" MongoDB error for {uid}: {e}")
 
 
 
@@ -48,18 +48,18 @@ with open("batch_data.csv", "r", encoding="utf-8") as file:
             if res.status_code == 200 and "image" in res.headers.get("Content-Type", ""):
                 image_data = res.content
                 content_type = res.headers.get("Content-Type")
-                print(f"✅ Image fetched: {uid}")
+                print(f" Image fetched: {uid}")
             else:
                 image_data = None
                 content_type = None
-                print(f"❌ Not an image: {uid}")
+                print(f" Not an image: {uid}")
 
         except Exception as e:
-            print(f"⚠️ Error fetching {uid}: {e}")
+            print(f" Error fetching {uid}: {e}")
             image_data = None
             content_type = None
 
 
         upsert_mongo(uid, image_data, content_type)
 
-print("🚀 Done processing all records")
+print(" Done processing all records")
