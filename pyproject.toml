@@ -10,6 +10,8 @@ dependencies = [
     "mysql-connector-python>=9.6.0",
     "numpy>=2.4.3",
     "pillow>=12.1.1",
+    "pymongo>=4.16.0",
+    "pymysql>=1.1.2",
     "requests>=2.33.1",
     "setuptools<71.0",
 ]
