@@ -7,6 +7,7 @@ requires-python = ">=3.13"
 dependencies = [
     "face-recognition>=1.3.0",
     "face-recognition-models",
+    "fastapi>=0.135.3",
     "mysql-connector-python>=9.6.0",
     "numpy>=2.4.3",
     "pillow>=12.1.1",
@@ -14,6 +15,7 @@ dependencies = [
     "pymysql>=1.1.2",
     "requests>=2.33.1",
     "setuptools<71.0",
+    "uvicorn>=0.44.0",
 ]
 
 [tool.uv.sources]

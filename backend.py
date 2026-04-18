@@ -6,8 +6,10 @@ from pymongo import MongoClient
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+import asyncio
 
 from utils.facial_recognition_module import find_closest_match
+from utils.facial_recognition_module import build_encodings_cache
 
 app = FastAPI()
 
@@ -27,8 +29,8 @@ mongo_collection = mongo_db["profile_images"]
 
 db_config = {
     "host": "localhost",
-    "user": "root",
-    "password": "Divyansh@07",
+    "user": "issprojectuser",
+    "password": "kalpdiddy",
     "database": "students"
 }
 mysql_pool = mysql.connector.pooling.MySQLConnectionPool(
@@ -40,23 +42,42 @@ mysql_pool = mysql.connector.pooling.MySQLConnectionPool(
 class LoginRequest(BaseModel):
     image: str
 
-@app.post("/login")
-async def login(data: LoginRequest):
-    try:
-       
-        login_image_data = base64.b64decode(data.image)
+processing_done = False
+cache = None
+db_images_dict = {}
 
-  
+@app.on_event("startup")
+async def startup_event():
+    global cache, processing_done, db_images_dict
+
+    def build():
+        global cache, processing_done, db_images_dict
+
         db_images_dict = {}
         for doc in mongo_collection.find({}, {"uid": 1, "image": 1}):
             if doc.get("image"):
                 db_images_dict[doc["uid"]] = doc["image"]
 
+        cache = build_encodings_cache(db_images_dict)
+
+        processing_done = True
+
+    asyncio.create_task(asyncio.to_thread(build))
+
+
+@app.post("/login")
+async def login(data: LoginRequest):
+    try:
+       
+        if not processing_done:
+            return {"status": "failed", "message": "Please wait, cache is building"}
+
+        login_image_data = base64.b64decode(data.image)
+      
         if not db_images_dict:
             return {"status": "failed", "message": "No player profiles found in MongoDB."}
 
-      
-        matched_uid = find_closest_match(login_image_data, db_images_dict)
+        matched_uid = find_closest_match(login_image_data, cache)
         
         if not matched_uid:
             return {"status": "failed", "message": "Face not recognized."}
