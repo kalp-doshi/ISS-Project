@@ -7,6 +7,9 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import asyncio
+import uuid
+
+from fastapi import WebSocket, WebSocketDisconnect
 
 from utils.facial_recognition_module import find_closest_match
 from utils.facial_recognition_module import build_encodings_cache
@@ -46,6 +49,68 @@ processing_done = False
 cache = None
 db_images_dict = {}
 
+sessions = {}
+
+#websocket manager
+
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections = {}
+    async def connect(self, uid: str, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections[uid] = websocket
+    def disconnect(self, uid: str):
+        self.active_connections.pop(uid, None)
+    async def broadcast_lobby(self):
+        users = list(self.active_connections.keys())
+
+        message = {
+            "type": "lobby_update",
+            "users": users
+        }
+
+        for ws in self.active_connections.values():
+            await ws.send_json(message)
+
+manager = ConnectionManager()
+
+@app.websocket("/ws/lobby/{uid}")
+async def lobby(websocket: WebSocket, uid: str):
+    await manager.connect(uid, websocket)
+
+    #mark user online
+    conn = mysql_pool.get_connection()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE users SET is_online = TRUE WHERE uid = %s", (uid,))
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+    #broadcast updated lobby
+    await manager.broadcast_lobby()
+
+    try:
+        while True:
+            # keep connection alive (can extend later)
+            await websocket.receive_text()
+
+    except WebSocketDisconnect:
+        #remove user
+        manager.disconnect(uid)
+
+        #mark offline
+        conn = mysql_pool.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("UPDATE users SET is_online = FALSE WHERE uid = %s", (uid,))
+        conn.commit()
+        cursor.close()
+        conn.close()
+
+        #broadcast updated lobby again
+        await manager.broadcast_lobby()
+
+#caching of facial recognition on startup
+
 @app.on_event("startup")
 async def startup_event():
     global cache, processing_done, db_images_dict
@@ -65,8 +130,13 @@ async def startup_event():
     asyncio.create_task(asyncio.to_thread(build))
 
 
+#http login attempt code
+
 @app.post("/login")
 async def login(data: LoginRequest):
+
+    global sessions
+
     try:
        
         if not processing_done:
@@ -98,9 +168,13 @@ async def login(data: LoginRequest):
             )
             conn.commit()
 
+            session_id = str(uuid.uuid4())
+            sessions[session_id] = matched_uid
+
             return {
                 "status": "success",
                 "uid": matched_uid,
+                "session_id": session_id,
                 "name": player["name"],
                 "elo_rating": player["elo_rating"],
                 "message": f"Welcome back, {player['name']}!"

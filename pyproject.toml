@@ -16,6 +16,7 @@ dependencies = [
     "requests>=2.33.1",
     "setuptools<71.0",
     "uvicorn>=0.44.0",
+    "websockets>=16.0",
 ]
 
 [tool.uv.sources]

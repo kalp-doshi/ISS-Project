@@ -72,6 +72,16 @@
                     document.getElementById("userUid").innerText = data.uid;
                     document.getElementById("userElo").innerText = data.elo_rating;
                     statsCard.style.display = "block";
+
+                    const ws = new WebSocket(`ws://127.0.0.1:8000/ws/lobby/${data.uid}`);
+
+                    ws.onmessage = (event) => {
+                        const data = JSON.parse(event.data);
+                    
+                        if (data.type === "lobby_update") {
+                            console.log("Online users:", data.users);
+                        }
+                    };
                 } else {
                     statusText.innerText = "Failed: " + (data.message || "Match not found");
                     statusText.style.color = "red";
@@ -82,6 +92,7 @@
                 console.error(err);
             }
         }
+
     </script>
 </body>
 </html>
