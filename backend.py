@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import asyncio
 import uuid
+import json
 
 from fastapi import WebSocket, WebSocketDisconnect
 
@@ -51,6 +52,18 @@ db_images_dict = {}
 
 sessions = {}
 
+def update_sql(type, uid):
+    conn = mysql_pool.get_connection()
+    cursor = conn.cursor()
+    if type == "online":
+        cursor.execute("UPDATE users SET is_online = TRUE WHERE uid = %s", (uid,))
+    if type == "offline":
+        cursor.execute("UPDATE users SET is_online = FALSE WHERE uid = %s", (uid,))
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+
 #websocket manager
 
 class ConnectionManager:
@@ -71,6 +84,9 @@ class ConnectionManager:
 
         for ws in self.active_connections.values():
             await ws.send_json(message)
+    async def send_to(self, uid: str, message: dict):
+        if uid in self.active_connections:
+            await self.active_connections[uid].send_json(message)
 
 manager = ConnectionManager()
 
@@ -78,34 +94,42 @@ manager = ConnectionManager()
 async def lobby(websocket: WebSocket, uid: str):
     await manager.connect(uid, websocket)
 
-    #mark user online
-    conn = mysql_pool.get_connection()
-    cursor = conn.cursor()
-    cursor.execute("UPDATE users SET is_online = TRUE WHERE uid = %s", (uid,))
-    conn.commit()
-    cursor.close()
-    conn.close()
+    update_sql("online", uid)
 
     #broadcast updated lobby
     await manager.broadcast_lobby()
 
     try:
         while True:
-            # keep connection alive (can extend later)
-            await websocket.receive_text()
+            # keep connection alive
+            data = await websocket.receive_text()
+            message = json.loads(data)
+            print(f"[MESSAGE FROM {uid}] {message}")
+            if message["type"] == "user_logout":
+                manager.disconnect(uid)
+                update_sql("offline", uid)
+                #broadcast updated lobby again
+                await manager.broadcast_lobby()
+
+            if message["type"] == "challenge":
+                target_uid = message["to"]
+                if target_uid not in manager.active_connections:
+                    await websocket.send_json({
+                        "type": "error",
+                        "message": "User not online"
+                    })
+                    continue
+                print(f"{uid} challenged {target_uid}")
+                # send to target user
+                await manager.send_to(target_uid, {
+                    "type": "challenge_received",
+                    "from": uid
+                })
 
     except WebSocketDisconnect:
         #remove user
         manager.disconnect(uid)
-
-        #mark offline
-        conn = mysql_pool.get_connection()
-        cursor = conn.cursor()
-        cursor.execute("UPDATE users SET is_online = FALSE WHERE uid = %s", (uid,))
-        conn.commit()
-        cursor.close()
-        conn.close()
-
+        update_sql("offline", uid)
         #broadcast updated lobby again
         await manager.broadcast_lobby()
 
@@ -156,11 +180,14 @@ async def login(data: LoginRequest):
         cursor = conn.cursor(dictionary=True)
         try:
            
-            cursor.execute("SELECT name, elo_rating FROM users WHERE uid = %s", (matched_uid,))
+            cursor.execute("SELECT name, elo_rating, is_online FROM users WHERE uid = %s", (matched_uid,))
             player = cursor.fetchone()
 
             if not player:
                 return {"status": "failed", "message": "Image matched, but UID not found in MySQL."}
+
+            if player["is_online"]:
+                return {"status": "failed", "message" : f"User {matched_uid} is already logged in"}
 
             cursor.execute(
                 "UPDATE users SET is_online = TRUE WHERE uid = %s",

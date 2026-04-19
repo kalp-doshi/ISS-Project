@@ -13,11 +13,17 @@
     </style>
 </head>
 <body>
+    <div id="biometric">
     <h2>System Access: Facial Verification</h2>
     <video id="video" width="400" height="300" autoplay></video>
     <br>
     <button onclick="capture()">Verify Identity</button>
     <div id="status-text">Ready to scan...</div>
+    </div>
+
+    <div id="logout">
+        <button onclick="log_out()">Log Out</button>
+    </div>
 
     <div id="statsCard" class="stats-card">
         <h3 id="userName" style="margin-top: 0;"></h3>
@@ -30,6 +36,10 @@
         const video = document.getElementById("video");
         const statusText = document.getElementById("status-text");
         const statsCard = document.getElementById("statsCard");
+        let logged_in = false;
+        let ws;
+
+        document.getElementById("logout").style.display = "none";
 
         // Initialize Webcam
         navigator.mediaDevices.getUserMedia({ video: true })
@@ -38,6 +48,28 @@
                 statusText.innerText = "Camera access denied.";
                 statusText.style.color = "red";
             });
+
+        function sendChallenge(targetUid) {
+            ws.send(JSON.stringify({
+                type: "challenge",
+                to: targetUid
+            }));
+        }
+
+        function log_out()
+        {
+            ws.send(JSON.stringify({
+                type: "user_logout"
+            }));
+
+            logged_in = false;
+
+            statsCard.style.display = "none";
+            document.getElementById("biometric").style.display = "block";
+            document.getElementById("logout").style.display = "none";
+            statusText.innerText = "Ready to scan...";
+            statusText.style.color = "#555";
+        }
 
         async function capture() {
             statusText.innerText = "Processing Face... Please hold still.";
@@ -67,13 +99,18 @@
                     statusText.innerText = data.message;
                     statusText.style.color = "green";
                     
+                    logged_in = true;
+
                     // Display MySQL metadata
                     document.getElementById("userName").innerText = data.name;
                     document.getElementById("userUid").innerText = data.uid;
                     document.getElementById("userElo").innerText = data.elo_rating;
                     statsCard.style.display = "block";
+                    document.getElementById("biometric").style.display = "none";
+                    document.getElementById("logout").style.display = "block";
 
-                    const ws = new WebSocket(`ws://127.0.0.1:8000/ws/lobby/${data.uid}`);
+
+                    ws = new WebSocket(`ws://127.0.0.1:8000/ws/lobby/${data.uid}`);
 
                     ws.onmessage = (event) => {
                         const data = JSON.parse(event.data);
@@ -81,7 +118,16 @@
                         if (data.type === "lobby_update") {
                             console.log("Online users:", data.users);
                         }
+
+                        if (data.type === "challenge_received") {
+                            alert(`Challenge from ${data.from}`);
+                        }
+
+                        if (data.type === "error") {
+                            alert(`ERROR: ${data.message}`);
+                        }
                     };
+
                 } else {
                     statusText.innerText = "Failed: " + (data.message || "Match not found");
                     statusText.style.color = "red";
