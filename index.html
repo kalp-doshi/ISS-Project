@@ -308,6 +308,7 @@
 
         let currentRoom = null;
         let mySymbol;
+        let gameOver = false;
 
         function exitgame()
         {
@@ -321,9 +322,15 @@
             initBoard();
             loadLeaderboard();
 
-            ws.send(JSON.stringify({
+            if(!gameOver)
+            {
+                ws.send(JSON.stringify({
                 type: "quit_game"
             }));
+            }
+
+            ingame = false;
+            gameOver = true;
         }
 
         function disableBoard() {
@@ -359,6 +366,7 @@
             disableBoard();
 
             mySymbol = null;
+            gameOver = true;
         }
 
         function makeMove(index) {
@@ -554,6 +562,34 @@
                             alert(`ERROR: ${data.message}`);
                         }
                     };
+
+                    ws.onclose = (event) => {
+                        console.warn("WebSocket closed:", event.code, event.reason);
+                        if (logged_in) {
+                            // Reset to login screen cleanly
+                            logged_in = false;
+                            statsCard.style.display = "none";
+                            document.getElementById("biometric").style.display = "block";
+                            document.getElementById("logout").style.display = "none";
+                            document.getElementById("pagebody").style.display = "none";
+                            document.getElementById("game").style.display = "none";
+                            statusText.innerText = "Disconnected. Please re-verify.";
+                            statusText.style.color = "red";
+                            challengeSent = false;
+                            sentTo = null;
+                            currentChallenger = null; 
+                            ingame = false;
+                            currentRoom = null; 
+                            mySymbol = null;
+                            closePopup(); 
+                            closeWaitingPopup();
+                        }
+                    };
+
+                    ws.onerror = (err) => {
+                        console.error("WebSocket error:", err);
+                    };
+
 
                 } else {
                     statusText.innerText = "Failed: " + (data.message || "Match not found");

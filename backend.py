@@ -412,6 +412,8 @@ async def lobby(websocket: WebSocket, uid: str):
         #remove user
         print(f"[DISCONNECTED] {uid}")
     finally:
+        manager.disconnect(uid)
+        update_sql("offline", uid)
         if uid in player_room:
             room_id = player_room[uid]
             room = rooms.get(room_id)
@@ -422,7 +424,7 @@ async def lobby(websocket: WebSocket, uid: str):
 
                 #send forfeit win
                 await manager.send_to(other, {
-                    "type": "game_over",
+                    "type": "opponent_quit",
                     "result": "forfeit"
                 })
                 r1,r2 = update_elo(other, uid, other)
@@ -431,18 +433,10 @@ async def lobby(websocket: WebSocket, uid: str):
                     "new_rating": r1,
                     "opp_rating": r2
                 })
-                await manager.send_to(uid, {
-                    "type": "elo_update",
-                    "new_rating": r2,
-                    "opp_rating": r1
-                })
                 # cleanup
                 del rooms[room_id]
                 del player_room[uid]
                 del player_room[other]
-                await manager.broadcast_lobby()
-        manager.disconnect(uid)
-        update_sql("offline", uid)
         await manager.broadcast_lobby()
 
 #caching of facial recognition on startup
