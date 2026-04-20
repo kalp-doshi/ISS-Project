@@ -322,11 +322,13 @@
             initBoard();
             loadLeaderboard();
 
+            console.log("exitgame: gameOver=", gameOver, "ingame=", ingame);
             if(!gameOver)
             {
                 ws.send(JSON.stringify({
                 type: "quit_game"
-            }));
+                }));
+                console.log("sending:quit_game");
             }
 
             ingame = false;
@@ -411,6 +413,7 @@
             sentTo = null;
             challengeSent = false;
             ingame = true;
+            gameOver = false;
             closeWaitingPopup();
 
             if (data.starter === document.getElementById("userUid").innerText) {
@@ -550,6 +553,7 @@
 
                         if(data.type === "opponent_quit")
                         {
+                            console.log("opponent quit recieved");
                             handleGameEnd(data);
                         }
 

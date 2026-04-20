@@ -375,15 +375,22 @@ async def lobby(websocket: WebSocket, uid: str):
 
                     await manager.broadcast_lobby()
                     del rooms[room_id]
+                    del player_room[players[0]]
+                    del player_room[players[1]]
             
             if message["type"] == "quit_game":
+                print(f"[QUIT_GAME] uid={uid}")
+                print(f"[QUIT_GAME] player_room={player_room}")
+                print(f"[QUIT_GAME] rooms={list(rooms.keys())}")
                 if uid in player_room:
                     room_id = player_room[uid]
                     room = rooms.get(room_id)
+                    print(f"[QUIT_GAME] room_id={room_id}, room found={room is not None}")
 
                     if room:
                         players = room["players"]
                         other = [p for p in players if p != uid][0]
+                        print(f"[QUIT_GAME] other={other}, other in active_connections={other in manager.active_connections}")
 
                         #send forfeit win
                         await manager.send_to(other, {
@@ -406,6 +413,8 @@ async def lobby(websocket: WebSocket, uid: str):
                         del player_room[uid]
                         del player_room[other]
                         await manager.broadcast_lobby()
+                    else:
+                        print(f"[QUIT_GAME] uid not in player_room, bailing")
 
 
     except WebSocketDisconnect:
@@ -449,29 +458,29 @@ async def startup_event():
     conn.commit()
     cursor.close()
     conn.close()
-#    global cache, processing_done, db_images_dict
-#
-#    def build():
-#        global cache, processing_done, db_images_dict
-#
-#        db_images_dict = {}
-#        for doc in mongo_collection.find({}, {"uid": 1, "image": 1}):
-#            if doc.get("image"):
-#                db_images_dict[doc["uid"]] = doc["image"]
-#
-#        cache = build_encodings_cache(db_images_dict)
-#
-#        processing_done = True
-#
-#    asyncio.create_task(asyncio.to_thread(build))
+    global cache, processing_done, db_images_dict
+
+    def build():
+        global cache, processing_done, db_images_dict
+
+        db_images_dict = {}
+        for doc in mongo_collection.find({}, {"uid": 1, "image": 1}):
+            if doc.get("image"):
+                db_images_dict[doc["uid"]] = doc["image"]
+
+        cache = build_encodings_cache(db_images_dict)
+
+        processing_done = True
+
+    asyncio.create_task(asyncio.to_thread(build))
 
 
 
 #http login attempt code
 
 #debugging code
-i = 0
-sample_uids = ["2025101088", "2025101153", "2025101152", "2025101158", "2025101148"]
+#i = 0
+#sample_uids = ["2025101088", "2025101153", "2025101152", "2025101158", "2025101148"]
 
 
 @app.post("/login")
@@ -481,24 +490,24 @@ async def login(data: LoginRequest):
 
     try:
        
-        #if not processing_done:
-        #    return {"status": "failed", "message": "Please wait, cache is building"}
-#
-        #login_image_data = base64.b64decode(data.image)
-      #
-        #if not db_images_dict:
-        #    return {"status": "failed", "message": "No player profiles found in MongoDB."}
-#
-        ##matched_uid = find_closest_match(login_image_data, cache)
-        #
-        #if not matched_uid:
-        #    return {"status": "failed", "message": "Face not recognized."}
+        if not processing_done:
+            return {"status": "failed", "message": "Please wait, cache is building"}
 
-        global i
-        matched_uid = sample_uids[i]
-        i += 1
-        if i == 5:
-            i = 0
+        login_image_data = base64.b64decode(data.image)
+      
+        if not db_images_dict:
+            return {"status": "failed", "message": "No player profiles found in MongoDB."}
+
+        matched_uid = find_closest_match(login_image_data, cache)
+        
+        if not matched_uid:
+            return {"status": "failed", "message": "Face not recognized."}
+
+        #global i
+        #matched_uid = sample_uids[i]
+        #i += 1
+        #if i == 5:
+        #    i = 0
         
         conn = mysql_pool.get_connection()
         cursor = conn.cursor(dictionary=True)
@@ -510,9 +519,8 @@ async def login(data: LoginRequest):
             if not player:
                 return {"status": "failed", "message": "Image matched, but UID not found in MySQL."}
 
-            if matched_uid in manager.active_connections:
-                print(f"[FORCE RECONNECT] {matched_uid}")
-                manager.disconnect(matched_uid)
+            if player["is_online"]:
+                return {"status": "failed", "message": "User is already logged in from another session"}
 
             cursor.execute(
                 "UPDATE users SET is_online = TRUE WHERE uid = %s",
