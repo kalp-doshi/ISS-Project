@@ -449,7 +449,7 @@ async def login(data: LoginRequest):
         global i
         matched_uid = sample_uids[i]
         i += 1
-        if i == 4:
+        if i == 5:
             i = 0
         
         conn = mysql_pool.get_connection()
@@ -463,7 +463,8 @@ async def login(data: LoginRequest):
                 return {"status": "failed", "message": "Image matched, but UID not found in MySQL."}
 
             if matched_uid in manager.active_connections:
-                return {"status": "failed", "message" : f"User {matched_uid} is already logged in"}
+                print(f"[FORCE RECONNECT] {matched_uid}")
+                manager.disconnect(matched_uid)
 
             cursor.execute(
                 "UPDATE users SET is_online = TRUE WHERE uid = %s",
@@ -490,6 +491,21 @@ async def login(data: LoginRequest):
     except Exception as e:
         logging.error(f"Login Error: {e}")
         raise HTTPException(status_code=500, detail="Internal Server Error")
+
+
+#upload leaderboard
+@app.get("/leaderboard")
+def leaderboard():
+    conn = mysql_pool.get_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    cursor.execute("SELECT uid, name, elo_rating FROM users ORDER BY elo_rating DESC")
+    players = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    return players
 
 if __name__ == "__main__":
     import uvicorn
