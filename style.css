@@ -1,0 +1,490 @@
+/* ============================================================
+   SYSTEM ACCESS — Identity Verification & Tactical Game UI
+   Aesthetic: Dark Terminal / Cyberpunk-Lite
+   Fonts: Rajdhani (headings) + Share Tech Mono (data/labels)
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap');
+
+/* ── CSS Variables ─────────────────────────────────────────── */
+:root {
+  --bg:           #080c10;
+  --surface:      #0d1117;
+  --surface-2:    #131a22;
+  --border:       #1e2d3d;
+  --accent:       #00e5a0;
+  --accent-dim:   #00b07a;
+  --accent-glow:  rgba(0, 229, 160, 0.18);
+  --danger:       #ff4757;
+  --warn:         #ffa502;
+  --text:         #c9d1d9;
+  --text-muted:   #58687a;
+  --text-bright:  #e6edf3;
+  --mono:         'Share Tech Mono', monospace;
+  --sans:         'Rajdhani', sans-serif;
+  --radius:       6px;
+  --radius-lg:    12px;
+  --shadow:       0 4px 24px rgba(0, 0, 0, 0.6);
+  --glow:         0 0 16px var(--accent-glow);
+}
+
+/* ── Reset & Base ───────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--sans);
+  background-color: var(--bg);
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0, 229, 160, 0.015) 2px,
+      rgba(0, 229, 160, 0.015) 4px
+    );
+  color: var(--text);
+  text-align: center;
+  padding-top: 40px;
+  min-height: 100vh;
+  letter-spacing: 0.02em;
+}
+
+/* ── Typography ─────────────────────────────────────────────── */
+h2 {
+  font-family: var(--sans);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-bright);
+  margin-bottom: 20px;
+}
+
+h2::before {
+  content: '[ ';
+  color: var(--accent);
+}
+h2::after {
+  content: ' ]';
+  color: var(--accent);
+}
+
+h3 {
+  font-family: var(--sans);
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 14px;
+}
+
+p, li {
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+strong {
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+span {
+  font-family: var(--mono);
+  color: var(--text-bright);
+}
+
+/* ── Buttons ────────────────────────────────────────────────── */
+button {
+  padding: 10px 28px;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  margin-top: 12px;
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+
+button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+button:hover {
+  background: var(--accent);
+  color: var(--bg);
+  box-shadow: 0 0 20px var(--accent-glow), 0 0 6px var(--accent-glow);
+}
+
+button:active {
+  transform: scale(0.97);
+}
+
+/* ── Biometric Section ──────────────────────────────────────── */
+#biometric {
+  display: inline-block;
+  padding: 32px 40px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  position: relative;
+}
+
+#biometric::before {
+  content: 'FACIAL SCAN ACTIVE';
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.14em;
+  padding: 3px 14px;
+  border-radius: 0 0 6px 6px;
+}
+
+#video {
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: #000;
+  display: block;
+  margin: 0 auto;
+  box-shadow: 0 0 32px rgba(0, 229, 160, 0.25), 0 0 6px rgba(0, 229, 160, 0.12);
+}
+
+#status-text {
+  margin-top: 16px;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--text-muted);
+  letter-spacing: 0.06em;
+  min-height: 1.4em;
+  transition: color 0.3s;
+}
+
+/* ── Stats Card ─────────────────────────────────────────────── */
+.stats-card {
+  display: none;
+  margin: 24px auto;
+  padding: 20px 24px;
+  width: 280px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+
+.stats-card h3 {
+  margin-top: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-bright);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  text-transform: none;
+}
+
+.stats-card p {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(30, 45, 61, 0.5);
+  font-size: 0.9rem;
+}
+
+.stats-card p:last-child {
+  border-bottom: none;
+  padding-top: 10px;
+}
+
+/* Online indicator */
+.stats-card p[style*="color: green"] {
+  color: var(--accent) !important;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+}
+
+/* ── Logout ─────────────────────────────────────────────────── */
+#logout {
+  margin-top: 8px;
+}
+
+#logout button {
+  border-color: var(--danger);
+  color: var(--danger);
+  font-size: 0.75rem;
+  padding: 7px 20px;
+}
+
+#logout button:hover {
+  background: var(--danger);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(255, 71, 87, 0.3);
+}
+
+/* ── Page Body (Lobby + Leaderboard) ───────────────────────── */
+#pagebody {
+  display: none;
+  flex-direction: row;
+  justify-content: center;
+  gap: 40px;
+  margin-top: 28px;
+  padding: 0 24px 60px;
+  flex-wrap: wrap;
+}
+
+/* ── Lobby ──────────────────────────────────────────────────── */
+#lobby {
+  margin-top: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px 28px;
+  min-width: 220px;
+  max-width: 320px;
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+
+#userList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#userList li {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--text);
+  padding: 10px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#userList li::before {
+  content: '▶️';
+  font-size: 0.6rem;
+  color: var(--accent);
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+
+#userList li:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(0, 229, 160, 0.06);
+}
+
+#userList li:hover::before {
+  opacity: 1;
+}
+
+/* ── Leaderboard ────────────────────────────────────────────── */
+#leaderboard {
+  margin-top: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px 28px;
+  box-shadow: var(--shadow);
+}
+
+#leaderboard > div {
+  margin-bottom: 0;
+  text-align: right;
+}
+
+#leaderboard table {
+  margin: 0 auto;
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 340px;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+}
+
+#leaderboard table thead th {
+  font-family: var(--sans);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  padding: 10px 16px;
+  border-bottom: 2px solid var(--border);
+  text-align: left;
+}
+
+#leaderboard table thead th:first-child {
+  text-align: center;
+  width: 50px;
+}
+
+#leaderboard table tbody tr {
+  transition: background 0.15s;
+}
+
+#leaderboard table tbody tr:hover {
+  background: rgba(0, 229, 160, 0.05) !important;
+}
+
+#leaderboard table tbody td {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  text-align: left;
+}
+
+#leaderboard table tbody td:first-child {
+  text-align: center;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+/* Medal rows */
+#leaderboardBody tr:nth-child(1) {
+  background: rgba(255, 215, 0, 0.08) !important;
+  color: #ffd700 !important;
+}
+#leaderboardBody tr:nth-child(1) td { color: #ffd700; }
+#leaderboardBody tr:nth-child(1) td:first-child::before { content: '🥇 '; }
+
+#leaderboardBody tr:nth-child(2) {
+  background: rgba(192, 192, 192, 0.07) !important;
+}
+#leaderboardBody tr:nth-child(2) td { color: #c0c0c0; }
+#leaderboardBody tr:nth-child(2) td:first-child::before { content: '🥈 '; }
+
+#leaderboardBody tr:nth-child(3) {
+  background: rgba(205, 127, 50, 0.08) !important;
+}
+#leaderboardBody tr:nth-child(3) td { color: #cd7f32; }
+#leaderboardBody tr:nth-child(3) td:first-child::before { content: '🥉 '; }
+
+/* ── Game Section ───────────────────────────────────────────── */
+#game {
+  display: none;
+  margin-top: 24px;
+  padding-bottom: 60px;
+}
+
+#gameStatus {
+  font-family: var(--mono);
+  font-size: 1rem;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 20px;
+}
+
+/* Board cells — JS sets inline styles; we override where possible */
+#board {
+  display: grid;
+  grid-template-columns: repeat(3, 100px);
+  gap: 6px !important;
+  justify-content: center;
+  margin: 0 auto 24px;
+}
+
+#board div {
+  width: 100px !important;
+  height: 100px !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-family: var(--mono) !important;
+  font-size: 2rem !important;
+  cursor: pointer !important;
+  color: var(--accent);
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+#board div:hover {
+  border-color: var(--accent) !important;
+  background: rgba(0, 229, 160, 0.07) !important;
+  box-shadow: inset 0 0 12px var(--accent-glow);
+}
+
+/* X / O coloring */
+#board div:not(:empty) {
+  cursor: default !important;
+}
+
+/* ── Popups ─────────────────────────────────────────────────── */
+#challengePopup,
+#waitingPopup {
+  display: none;
+  position: fixed !important;
+  top: 20% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--accent) !important;
+  border-radius: var(--radius-lg) !important;
+  padding: 28px 36px !important;
+  z-index: 1000 !important;
+  box-shadow: 0 0 40px rgba(0, 229, 160, 0.2), var(--shadow) !important;
+  min-width: 280px;
+  text-align: center;
+}
+
+#challengeText,
+#waitingText {
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  color: var(--text-bright);
+  letter-spacing: 0.05em;
+  margin-bottom: 18px;
+}
+
+/* ── Scrollbar ──────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent-dim); }
+
+/* ── Subtle Fade-in Animation ───────────────────────────────── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+#biometric, .stats-card, #pagebody, #game {
+  animation: fadeUp 0.4s ease both;
+}
