@@ -137,9 +137,28 @@ class ConnectionManager:
     async def broadcast_lobby(self):
         users = list(self.active_connections.keys())
 
+        #get the users entire metadata
+        conn = mysql_pool.get_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        names = []
+        elos = []
+
+
+        for u in users:
+            cursor.execute("SELECT name, elo_rating, is_online FROM users WHERE uid = %s", (u,))
+            p = cursor.fetchone()
+            names.append(p["name"])
+            elos.append(p["elo_rating"])
+        
+        cursor.close()
+        conn.close()
+
         message = {
             "type": "lobby_update",
-            "users": users
+            "users": users,
+            "names": names,
+            "elo": elos
         }
 
         for ws in self.active_connections.values():
@@ -315,6 +334,7 @@ async def lobby(websocket: WebSocket, uid: str):
                             "type": "elo_update",
                             "new_rating": r2
                         })
+                    
                     else:
                         winner_uid = players[0] if result == "X" else players[1]
                         r1,r2 = update_elo(players[0], players[1], winner_uid)
@@ -326,6 +346,8 @@ async def lobby(websocket: WebSocket, uid: str):
                             "type": "elo_update",
                             "new_rating": r2
                         })
+
+                    await manager.broadcast_lobby()
                     del rooms[room_id]
             
             if message["type"] == "quit_game":
@@ -355,6 +377,7 @@ async def lobby(websocket: WebSocket, uid: str):
                         del rooms[room_id]
                         del player_room[uid]
                         del player_room[other]
+                        await manager.broadcast_lobby()
 
 
     except WebSocketDisconnect:
@@ -387,6 +410,7 @@ async def lobby(websocket: WebSocket, uid: str):
                 del rooms[room_id]
                 del player_room[uid]
                 del player_room[other]
+                await manager.broadcast_lobby()
         manager.disconnect(uid)
         update_sql("offline", uid)
         await manager.broadcast_lobby()
@@ -449,7 +473,7 @@ async def login(data: LoginRequest):
         global i
         matched_uid = sample_uids[i]
         i += 1
-        if i == 4:
+        if i == 5:
             i = 0
         
         conn = mysql_pool.get_connection()
@@ -463,7 +487,8 @@ async def login(data: LoginRequest):
                 return {"status": "failed", "message": "Image matched, but UID not found in MySQL."}
 
             if matched_uid in manager.active_connections:
-                return {"status": "failed", "message" : f"User {matched_uid} is already logged in"}
+                print(f"[FORCE RECONNECT] {matched_uid}")
+                manager.disconnect(matched_uid)
 
             cursor.execute(
                 "UPDATE users SET is_online = TRUE WHERE uid = %s",
@@ -490,6 +515,21 @@ async def login(data: LoginRequest):
     except Exception as e:
         logging.error(f"Login Error: {e}")
         raise HTTPException(status_code=500, detail="Internal Server Error")
+
+
+#upload leaderboard
+@app.get("/leaderboard")
+def leaderboard():
+    conn = mysql_pool.get_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    cursor.execute("SELECT uid, name, elo_rating FROM users ORDER BY elo_rating DESC")
+    players = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    return players
 
 if __name__ == "__main__":
     import uvicorn

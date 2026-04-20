@@ -61,11 +61,36 @@
         <p style="color: green; font-weight: bold;">● Online</p>
     </div>
 
-    <div id="lobby" style="margin-top: 20px;">
-    <h3>Live Lobby</h3>
-    <ul id="userList"></ul>
-    </div>
+    <div id="pagebody" style="
+    display: none;
+    flex-direction: row;
+    justify-content: center;
+    gap: 40px;
+    margin-top: 20px;
+    ">
+        <div id="lobby" style="margin-top: 20px;">
+        <h3>Live Lobby</h3>
+        <ul id="userList"></ul>
+        </div>
 
+        <div id="leaderboard" style="margin-top:20px;">
+        <div style="margin-bottom:10px;">
+        <button onclick="loadLeaderboard()">Refresh Leaderboard</button>
+        </div>
+        <h3>Leaderboard</h3>
+        <table border="1" style="margin:auto; border-collapse: collapse;">
+            <thead>
+                <tr>
+                    <th>Rank</th>
+                    <th>Name</th>
+                    <th>UID</th>
+                    <th>ELO</th>
+                </tr>
+            </thead>
+            <tbody id="leaderboardBody"></tbody>
+        </table>
+        </div>
+    </div>
     <div id="game" style="display:none; margin-top:20px;">
         <h3 id="gameStatus">Game Started</h3>
 
@@ -87,6 +112,8 @@
         initBoard();
         let logged_in = false;
         let ws;
+        //setInterval(loadLeaderboard, 5000);
+        loadLeaderboard();
 
         //initializing board cells
         function initBoard(){
@@ -115,7 +142,7 @@
         }
 
         document.getElementById("logout").style.display = "none";
-        document.getElementById("lobby").style.display = "none";
+        document.getElementById("pagebody").style.display = "none";
 
         // Initialize Webcam
         navigator.mediaDevices.getUserMedia({ video: true })
@@ -243,7 +270,7 @@
             document.getElementById("logout").style.display = "none";
             statusText.innerText = "Ready to scan...";
             statusText.style.color = "#555";
-            document.getElementById("lobby").style.display = "none";
+            document.getElementById("pagebody").style.display = "none";
             document.getElementById("game").style.display = "none";
 
             challengeSent = false;
@@ -252,17 +279,23 @@
             ingame = false;
             currentRoom = null;
             mySymbol = null;
+
+            closePopup();
+            closeWaitingPopup();
         }
 
-        function renderLobby(users) {
+        function renderLobby(data) {
+            uids = data.users;
+            names = data.names;
+            elos = data.elo;
             const userList = document.getElementById("userList");
             userList.innerHTML = "";
 
-            users.forEach(uid => {
+            uids.forEach((uid,index) => {
                 if (uid === document.getElementById("userUid").innerText) return;
                 const li = document.createElement("li");
             
-                li.innerText = uid + " ";
+                li.innerText = names[index] + " (" + elos[index] + ") ";
             
                 const btn = document.createElement("button");
                 btn.innerText = "Challenge";
@@ -279,10 +312,11 @@
         function exitgame()
         {
             document.getElementById("game").style.display = "none";
-            document.getElementById("lobby").style.display = "block";
+            document.getElementById("pagebody").style.display = "flex";
             ingame = false;
             currentRoom = null;
             initBoard();
+            loadLeaderboard();
 
             ws.send(JSON.stringify({
                 type: "quit_game"
@@ -366,9 +400,46 @@
                 mySymbol = "O";
             }
 
-            document.getElementById("lobby").style.display = "none";
+            document.getElementById("pagebody").style.display = "none";
             document.getElementById("game").style.display = "block";
             document.getElementById("gameStatus").innerText =`Turn: ${data.starter}`;
+        }
+
+        async function loadLeaderboard() {
+            try {
+                const res = await fetch("http://127.0.0.1:8000/leaderboard");
+                const data = await res.json();
+
+                renderLeaderboard(data);
+            } catch (err) {
+                console.error("Leaderboard fetch error:", err);
+            }
+        }
+
+        function renderLeaderboard(players) {
+            const tbody = document.getElementById("leaderboardBody");
+            tbody.innerHTML = "";
+
+            players.forEach((player, index) => {
+                const row = document.createElement("tr");
+            
+                row.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td>${player.name}</td>
+                    <td>${player.uid}</td>
+                    <td>${player.elo_rating}</td>
+                `;
+
+                if (index === 0) row.style.background = "#ffd700";
+                if (index === 1) row.style.background = "#c0c0c0";
+                if (index === 2) row.style.background = "#cd7f32";
+
+                if (player.uid === document.getElementById("userUid").innerText) {
+                    row.style.fontWeight = "bold";
+                }
+            
+                tbody.appendChild(row);
+            });
         }
 
         async function capture() {
@@ -408,7 +479,9 @@
                     statsCard.style.display = "block";
                     document.getElementById("biometric").style.display = "none";
                     document.getElementById("logout").style.display = "block";
-                    document.getElementById("lobby").style.display = "block";
+                    document.getElementById("pagebody").style.display = "flex";
+
+                    loadLeaderboard();
 
 
                     ws = new WebSocket(`ws://127.0.0.1:8000/ws/lobby/${data.uid}`);
@@ -417,7 +490,7 @@
                         const data = JSON.parse(event.data);
                     
                         if (data.type === "lobby_update") {
-                            renderLobby(data.users);
+                            renderLobby(data);
                         }
 
                         if (data.type === "challenge_received") {
