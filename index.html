@@ -13,6 +13,35 @@
     </style>
 </head>
 <body>
+    <div id="challengePopup" style="
+        display:none;
+        position:fixed;
+        top:20%;
+        left:50%;
+        transform:translate(-50%, -50%);
+        background:rgb(205, 246, 249);
+        padding:20px;
+        border:2px solid black;
+        z-index:1000;">
+        <p id="challengeText"></p>
+        <button onclick="acceptChallenge()">Accept</button>
+        <button onclick="rejectChallenge()">Reject</button>
+    </div>
+
+    <div id="waitingPopup" style="
+        display:none;
+        position:fixed;
+        top:20%;
+        left:50%;
+        transform:translate(-50%, -50%);
+        background:rgb(205, 246, 249);
+        padding:20px;
+        border:2px solid black;
+        z-index:1000;">
+        <p id="waitingText"></p>
+        <button onclick="cancelChallenge()">Cancel</button>
+    </div>
+
     <div id="biometric">
     <h2>System Access: Facial Verification</h2>
     <video id="video" width="400" height="300" autoplay></video>
@@ -32,14 +61,61 @@
         <p style="color: green; font-weight: bold;">● Online</p>
     </div>
 
+    <div id="lobby" style="margin-top: 20px;">
+    <h3>Live Lobby</h3>
+    <ul id="userList"></ul>
+    </div>
+
+    <div id="game" style="display:none; margin-top:20px;">
+        <h3 id="gameStatus">Game Started</h3>
+
+        <div id="board" style="
+            display:grid;
+            grid-template-columns: repeat(3, 100px);
+            gap:5px;
+            justify-content:center;
+            margin-top:10px;">
+        </div>
+
+        <button onclick="exitgame()">Exit Game</button>
+    </div>
+
     <script>
         const video = document.getElementById("video");
         const statusText = document.getElementById("status-text");
         const statsCard = document.getElementById("statsCard");
+        initBoard();
         let logged_in = false;
         let ws;
 
+        //initializing board cells
+        function initBoard(){
+            const board = document.getElementById("board");
+            board.innerHTML = "";
+        
+            for (let i = 0; i < 9; i++) {
+                const cell = document.createElement("div");
+            
+                cell.style.width = "100px";
+                cell.style.height = "100px";
+                cell.style.background = "white";
+                cell.style.border = "2px solid black";
+                cell.style.display = "flex";
+                cell.style.alignItems = "center";
+                cell.style.justifyContent = "center";
+                cell.style.fontSize = "24px";
+                cell.style.cursor = "pointer";
+            
+                cell.dataset.index = i;
+            
+                cell.onclick = () => makeMove(i);
+            
+                board.appendChild(cell);
+            }
+        }
+
         document.getElementById("logout").style.display = "none";
+        document.getElementById("lobby").style.display = "none";
 
         // Initialize Webcam
         navigator.mediaDevices.getUserMedia({ video: true })
@@ -48,12 +124,110 @@
                 statusText.innerText = "Camera access denied.";
                 statusText.style.color = "red";
             });
+        
+        let challengeSent = false;
+        let sentTo = null;
+        let currentChallenger = null;
+        let ingame = false;
 
         function sendChallenge(targetUid) {
+
+            if(challengeSent == false && currentChallenger == null && ingame == false)
+            {
+                ws.send(JSON.stringify({
+                    type: "challenge",
+                    to: targetUid
+                }));
+
+                challengeSent = true;
+                sentTo = targetUid;
+                document.getElementById("waitingText").innerText = `waiting for ${sentTo}`;
+                document.getElementById("waitingPopup").style.display = "block";
+            }
+        }
+
+        function cancelChallenge()
+        {
             ws.send(JSON.stringify({
-                type: "challenge",
-                to: targetUid
+                type: "challenge_cancelled",
+                to: sentTo
             }));
+            console.log(`sentT:${sentTo}`)
+            challengeSent = false;
+            sentTo = null;
+            closeWaitingPopup();
+        }
+
+        function handleChallenge(fromUid) {
+            if (currentChallenger !== null || challengeSent !== false || ingame !== false) {
+                // already busy -> auto reject
+                ws.send(JSON.stringify({
+                    type: "challenge_response",
+                    to: fromUid,
+                    accepted: false,
+                    message: "User is unavailable"
+                }));
+                return;
+            }
+        
+            currentChallenger = fromUid;
+            document.getElementById("challengeText").innerText = `Challenge from ${fromUid}`;
+            document.getElementById("challengePopup").style.display = "block";
+        }
+
+        function handleTakeBack()
+        {
+            currentChallenger = null;
+            console.log("challenge taken back");
+            closePopup();
+        }
+
+        function acceptChallenge() {
+            ws.send(JSON.stringify({
+                type: "challenge_response",
+                to: currentChallenger,
+                accepted: true,
+                message: "User has accepted"
+            }));
+            challengeSent = false;
+            sentTo = null;
+            currentChallenger = null;
+            closePopup();
+        }
+
+        function rejectChallenge() {
+            ws.send(JSON.stringify({
+                type: "challenge_response",
+                to: currentChallenger,
+                accepted: false,
+                message: "User rejected"
+            }));
+            
+            challengeSent = false;
+            sentTo = null;
+            currentChallenger = null;
+            closePopup();
+        }
+
+        function closePopup() {
+            document.getElementById("challengePopup").style.display = "none";
+        }
+
+        function closeWaitingPopup() {
+            document.getElementById("waitingPopup").style.display = "none";
+        }
+
+        function handleResult(data) {
+
+            challengeSent = false;
+            sentTo = null;
+            if (data.accepted) {
+                alert(`Challenge accepted by ${data.from}`);
+                closeWaitingPopup();
+            } else {
+                alert(`Challenge rejected by ${data.from}, Reason:${data.message}`);
+                closeWaitingPopup();
+            }
         }
 
         function log_out()
@@ -69,6 +243,132 @@
             document.getElementById("logout").style.display = "none";
             statusText.innerText = "Ready to scan...";
             statusText.style.color = "#555";
+            document.getElementById("lobby").style.display = "none";
+            document.getElementById("game").style.display = "none";
+
+            challengeSent = false;
+            sentTo = null;
+            currentChallenger = null;
+            ingame = false;
+            currentRoom = null;
+            mySymbol = null;
+        }
+
+        function renderLobby(users) {
+            const userList = document.getElementById("userList");
+            userList.innerHTML = "";
+
+            users.forEach(uid => {
+                if (uid === document.getElementById("userUid").innerText) return;
+                const li = document.createElement("li");
+            
+                li.innerText = uid + " ";
+            
+                const btn = document.createElement("button");
+                btn.innerText = "Challenge";
+                btn.onclick = () => sendChallenge(uid);
+            
+                li.appendChild(btn);
+                userList.appendChild(li);
+            });
+        }
+
+        let currentRoom = null;
+        let mySymbol;
+
+        function exitgame()
+        {
+            document.getElementById("game").style.display = "none";
+            document.getElementById("lobby").style.display = "block";
+            ingame = false;
+            currentRoom = null;
+            initBoard();
+
+            ws.send(JSON.stringify({
+                type: "quit_game"
+            }));
+        }
+
+        function disableBoard() {
+            const cells = document.querySelectorAll("#board div");
+
+            cells.forEach(cell => {
+                cell.onclick = null;
+            });
+        }
+
+        function handleGameEnd(data) {
+            let message = "";
+
+            if (data.result === "draw") {
+                message = "It's a draw!";
+            }
+            else if(data.result === "forfeit")
+            {
+                message = "Opponent Left, You win!"
+            }
+            else {
+                // determine if YOU won
+                if (data.result === mySymbol) {
+                    message = "You win!";
+                } else {
+                    message = "You lose!";
+                }
+            }
+        
+            document.getElementById("gameStatus").innerText = message;
+        
+            //disable further clicks
+            disableBoard();
+
+            mySymbol = null;
+        }
+
+        function makeMove(index) {
+            if (!currentRoom) return;
+
+            ws.send(JSON.stringify({
+                type: "move",
+                room_id: currentRoom,
+                cell: index
+            }));
+        }
+
+        function updateBoard(data) {
+            const board = data.board;
+            const cells = document.querySelectorAll("#board div");
+            console.log(`recieved update, current board:${board}`)
+            for (let i = 0; i < 9; i++) {
+                cells[i].innerText = board[i];
+            }
+        
+            if (data.result) {
+                handleGameEnd(data);
+                return;
+            }
+
+            document.getElementById("gameStatus").innerText =`Turn: ${data.turn}`;
+        }
+
+
+        function startGame(data)
+        {
+            initBoard();
+            currentRoom = data.room_id;
+            sentTo = null;
+            challengeSent = false;
+            ingame = true;
+            closeWaitingPopup();
+
+            if (data.starter === document.getElementById("userUid").innerText) {
+                mySymbol = "X";
+            } else {
+                mySymbol = "O";
+            }
+
+            document.getElementById("lobby").style.display = "none";
+            document.getElementById("game").style.display = "block";
+            document.getElementById("gameStatus").innerText =`Turn: ${data.starter}`;
         }
 
         async function capture() {
@@ -108,6 +408,7 @@
                     statsCard.style.display = "block";
                     document.getElementById("biometric").style.display = "none";
                     document.getElementById("logout").style.display = "block";
+                    document.getElementById("lobby").style.display = "block";
 
 
                     ws = new WebSocket(`ws://127.0.0.1:8000/ws/lobby/${data.uid}`);
@@ -116,11 +417,38 @@
                         const data = JSON.parse(event.data);
                     
                         if (data.type === "lobby_update") {
-                            console.log("Online users:", data.users);
+                            renderLobby(data.users);
                         }
 
                         if (data.type === "challenge_received") {
-                            alert(`Challenge from ${data.from}`);
+                            handleChallenge(data.from);
+                        }
+
+                        if (data.type === "challenge_take_back") {
+                            console.log("takebackjsonrecieved");
+                            handleTakeBack();
+                        }
+
+                        if (data.type === "challenge_result") {
+                            handleResult(data);
+                        }
+
+
+                        if (data.type === "match_start") {
+                            startGame(data);
+                        }
+
+                        if (data.type === "board_update") {
+                            updateBoard(data);
+                        }
+
+                        if(data.type === "opponent_quit")
+                        {
+                            handleGameEnd(data);
+                        }
+
+                        if (data.type === "elo_update") {
+                            document.getElementById("userElo").innerText = data.new_rating;
                         }
 
                         if (data.type === "error") {
