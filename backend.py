@@ -201,11 +201,13 @@ async def lobby(websocket: WebSocket, uid: str):
                         r1,r2 = update_elo(other, uid, other)
                         await manager.send_to(uid, {
                             "type": "elo_update",
-                            "new_rating": r2
+                            "new_rating": r2,
+                            "opp_rating": r1
                         })
                         await manager.send_to(other, {
                             "type": "elo_update",
-                            "new_rating": r1
+                            "new_rating": r1,
+                            "opp_rating": r2
                         })
                         # cleanup
                         del rooms[room_id]
@@ -252,18 +254,38 @@ async def lobby(websocket: WebSocket, uid: str):
                     player_room[uid] = room_id
                     player_room[target_uid] = room_id
 
+                    conn = mysql_pool.get_connection()
+                    cursor = conn.cursor(dictionary=True)
+
+                    names = []
+                    elos = []
+
+
+                    for u in rooms[room_id]["players"]:
+                        cursor.execute("SELECT name, elo_rating, is_online FROM users WHERE uid = %s", (u,))
+                        p = cursor.fetchone()
+                        names.append(p["name"])
+                        elos.append(p["elo_rating"])
+
+                    cursor.close()
+                    conn.close()
+
                     # notify BOTH users
                     await manager.send_to(target_uid, {
                         "type": "match_start",
                         "room_id": room_id,
-                        "opponent": uid,
+                        "oppuid": uid,
+                        "oppname": names[0],
+                        "oppelo_rating": elos[0],
                         "starter": rooms[room_id]["turn"]
                     })
 
                     await websocket.send_json({
                         "type": "match_start",
                         "room_id": room_id,
-                        "opponent": target_uid,
+                        "oppuid": target_uid,
+                        "oppname": names[1],
+                        "oppelo_rating": elos[1],
                         "starter": rooms[room_id]["turn"]
                     })
                 else:
@@ -328,11 +350,13 @@ async def lobby(websocket: WebSocket, uid: str):
                         r1,r2 = update_elo(players[0], players[1], "draw")
                         await manager.send_to(players[0], {
                             "type": "elo_update",
-                            "new_rating": r1
+                            "new_rating": r1,
+                            "opp_rating": r2
                         })
                         await manager.send_to(players[1], {
                             "type": "elo_update",
-                            "new_rating": r2
+                            "new_rating": r2,
+                            "opp_rating": r1
                         })
                     
                     else:
@@ -340,11 +364,13 @@ async def lobby(websocket: WebSocket, uid: str):
                         r1,r2 = update_elo(players[0], players[1], winner_uid)
                         await manager.send_to(players[0], {
                             "type": "elo_update",
-                            "new_rating": r1
+                            "new_rating": r1,
+                            "opp_rating": r2
                         })
                         await manager.send_to(players[1], {
                             "type": "elo_update",
-                            "new_rating": r2
+                            "new_rating": r2,
+                            "opp_rating": r1
                         })
 
                     await manager.broadcast_lobby()
@@ -367,11 +393,13 @@ async def lobby(websocket: WebSocket, uid: str):
                         r1,r2 = update_elo(other, uid, other)
                         await manager.send_to(other, {
                             "type": "elo_update",
-                            "new_rating": r1
+                            "new_rating": r1,
+                            "opp_rating": r2
                         })
                         await manager.send_to(uid, {
                             "type": "elo_update",
-                            "new_rating": r2
+                            "new_rating": r2,
+                            "opp_rating": r1
                         })
                         # cleanup
                         del rooms[room_id]
@@ -400,11 +428,13 @@ async def lobby(websocket: WebSocket, uid: str):
                 r1,r2 = update_elo(other, uid, other)
                 await manager.send_to(other, {
                     "type": "elo_update",
-                    "new_rating": r1
+                    "new_rating": r1,
+                    "opp_rating": r2
                 })
                 await manager.send_to(uid, {
                     "type": "elo_update",
-                    "new_rating": r2
+                    "new_rating": r2,
+                    "opp_rating": r1
                 })
                 # cleanup
                 del rooms[room_id]

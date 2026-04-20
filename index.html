@@ -102,6 +102,13 @@
             margin-top:10px;">
         </div>
 
+        <div id="oppstatsCard" class="stats-card">
+        <h3 id="oppuserName" style="margin-top: 0;"></h3>
+        <p><strong>UID:</strong> <span id="oppuserUid"></span></p>
+        <p><strong>ELO Rating:</strong> <span id="oppuserElo"></span></p>
+        <p style="color: green; font-weight: bold;">● Online</p>
+        </div>
+
         <button onclick="exitgame()">Exit Game</button>
     </div>
 
@@ -311,6 +318,9 @@
 
         function exitgame()
         {
+            
+            document.getElementById("oppstatsCard").style.display = "none";
+    
             document.getElementById("game").style.display = "none";
             document.getElementById("pagebody").style.display = "flex";
             ingame = false;
@@ -409,6 +419,12 @@
 
             document.getElementById("pagebody").style.display = "none";
             document.getElementById("game").style.display = "block";
+
+            document.getElementById("oppstatsCard").style.display = "block";
+            document.getElementById("oppuserName").innerText = data.oppname;
+            document.getElementById("oppuserUid").innerText = data.oppuid;
+            document.getElementById("oppuserElo").innerText = data.oppelo_rating;
+
             if(document.getElementById("userUid").innerText == data.starter)
             {
                 document.getElementById("gameStatus").innerText =`Your Turn (${mySymbol})`;
@@ -537,6 +553,7 @@
 
                         if (data.type === "elo_update") {
                             document.getElementById("userElo").innerText = data.new_rating;
+                            document.getElementById("oppuserElo").innerText = data.opp_rating;
                         }
 
                         if (data.type === "error") {
