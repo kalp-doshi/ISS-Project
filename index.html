@@ -377,6 +377,7 @@
             console.log(`recieved update, current board:${board}`)
             for (let i = 0; i < 9; i++) {
                 cells[i].innerText = board[i];
+                cells[i].dataset.val = board[i];
             }
         
             if (data.result) {

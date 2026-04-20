@@ -264,8 +264,8 @@ button:active {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 24px 28px;
-  min-width: 220px;
-  max-width: 320px;
+  min-width: 300px;
+  max-width: 420px;
   box-shadow: var(--shadow);
   text-align: left;
 }
@@ -394,6 +394,14 @@ button:active {
 #leaderboardBody tr:nth-child(3) td { color: #cd7f32; }
 #leaderboardBody tr:nth-child(3) td:first-child::before { content: '🥉 '; }
 
+/* ── Game Colours ───────────────────────────────────────────── */
+:root {
+  --x-color: #4da6ff;
+  --x-glow:  rgba(77, 166, 255, 0.22);
+  --o-color: #ff4757;
+  --o-glow:  rgba(255, 71, 87, 0.22);
+}
+
 /* ── Game Section ───────────────────────────────────────────── */
 #game {
   display: none;
@@ -404,7 +412,7 @@ button:active {
 #gameStatus {
   font-family: var(--mono);
   font-size: 1rem;
-  color: var(--accent);
+  color: var(--text-bright);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   margin-bottom: 20px;
@@ -429,21 +437,47 @@ button:active {
   align-items: center !important;
   justify-content: center !important;
   font-family: var(--mono) !important;
-  font-size: 2rem !important;
+  font-size: 2.4rem !important;
+  font-weight: 700 !important;
   cursor: pointer !important;
-  color: var(--accent);
-  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+  color: var(--text-muted);
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s, color 0.1s;
 }
 
-#board div:hover {
-  border-color: var(--accent) !important;
-  background: rgba(0, 229, 160, 0.07) !important;
-  box-shadow: inset 0 0 12px var(--accent-glow);
+/* Empty cell hover */
+#board div:empty:hover {
+  border-color: var(--text-muted) !important;
+  background: var(--surface-2) !important;
 }
 
-/* X / O coloring */
+/* X — blue */
+#board div[data-val="X"] {
+  color: var(--x-color) !important;
+  border-color: rgba(77, 166, 255, 0.35) !important;
+  background: rgba(77, 166, 255, 0.06) !important;
+  box-shadow: inset 0 0 14px var(--x-glow) !important;
+  text-shadow: 0 0 12px var(--x-color);
+}
+
+/* O — red */
+#board div[data-val="O"] {
+  color: var(--o-color) !important;
+  border-color: rgba(255, 71, 87, 0.35) !important;
+  background: rgba(255, 71, 87, 0.06) !important;
+  box-shadow: inset 0 0 14px var(--o-glow) !important;
+  text-shadow: 0 0 12px var(--o-color);
+}
+
+/* Filled cells: disable pointer */
 #board div:not(:empty) {
   cursor: default !important;
+  pointer-events: none;
+  animation: symbolPop 0.18s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes symbolPop {
+  from { transform: scale(0.5); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
 }
 
 /* ── Popups ─────────────────────────────────────────────────── */
